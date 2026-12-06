@@ -384,10 +384,10 @@ V.season=()=>{if(!DB.seasons.length)return noData();
 V.player=()=>{if(!DB.seasons.length)return noData();
   const cs=careers().sort((a,b)=>(a.p.pos-b.p.pos)||nm(a.p).localeCompare(nm(b.p),'ja'));
   const c=cs.find(x=>x.key===cur.player)||cs[0];cur.player=c.key;
-  const sel=`<select onchange="cur.player=this.value;render()">${(()=>{const rm=retiredMap();return cs.map(x=>`<option value="${x.key}" ${x===c?'selected':''}>${POS[x.p.pos]||''} ${esc(nm(x.p))}${rm.has(x.key)?(HOF()[x.key]===true?'（殿堂）':'（引退）'):''}</option>`).join('')})()}</select>`;
+  const sel=`<select onchange="cur.player=this.value;render()">${(()=>{const rm=retiredMap();return cs.map(x=>`<option value="${x.key}" ${x===c?'selected':''}>${POS[x.p.pos]||''} ${esc(nm(x.p))}${rm.has(x.key)?(inHof(x)?'（殿堂）':'（引退）'):''}</option>`).join('')})()}</select>`;
   let h=`<div class="card"><div class="row">${sel}</div>`;
-  {const rt=retiredMap().get(c.key);if(rt){const H=HOF()[c.key]===true;h+=`<p>${H?'<span class="tag">殿堂入り</span> ':''}引退（${esc(rt.label)}まで）${meikyu(c)?' <span class="muted">名球会ライン到達</span>':''} <button class="btn sub" style="padding:2px 8px" onclick="setHof('${c.key}',${!H})">${H?'殿堂から外す':'殿堂入りにする'}</button></p>`}}
-  const lab=x=>esc(DB.seasons[x.si].label)+(x.p.moved?'<span class="tag">移籍</span>':'');
+  {const rt=retiredMap().get(c.key);if(rt){const H=inHof(c),q=meikyu(c);h+=`<p>${H?'<span class="tag">殿堂入り</span> ':''}引退（在籍${pyrN(c,rt.si)}年・${esc(gyr(DB.seasons[rt.si]))}まで）${q?` <span class="muted">名球会ライン到達</span> <button class="btn sub" style="padding:2px 8px" onclick="setHof('${c.key}',${!H})">${H?'殿堂から外す':'殿堂入りにする'}</button>`:''}</p>`}}
+  const lab=x=>esc(pyr(c,x.si))+(x.p.moved?'<span class="tag">移籍</span>':'');
   const bs=c.seasons.filter(x=>isBat(x.p));const ps=c.seasons.filter(x=>x.p.pit.outs>0);
   if(bs.length)h+=`<h2>打撃</h2>`+table('pbat'+c.key,BATCOL,bs.map(x=>({label:lab(x),v:{...batRow(x.p.bat,x.p.G),age:x.p.age}})),{first:'年度',extra:[['age','年齢']],tot:{label:'通算',v:batRow(c.bat,c.bG)}});
   if(ps.length)h+=`<h2 style="margin-top:12px">投手</h2>`+table('ppit'+c.key,PITCOL,ps.map(x=>({label:lab(x),v:{...pitRow(x.p.pit,x.p.G),age:x.p.age}})),{first:'年度',extra:[['age','年齢']],tot:{label:'通算',v:pitRow(c.pit,c.pG)}});
@@ -395,19 +395,19 @@ V.player=()=>{if(!DB.seasons.length)return noData();
   h+=abilBox(c);
   h+=limBox(c);
   const ts=DB.titles.filter(t=>t.key===c.key);
-  if(ts.length)h+=`<h2 style="margin-top:12px">タイトル</h2>`+ts.map(t=>`${esc(t.season)} ${esc(t.title)}`).join('<br>');
+  if(ts.length)h+=`<h2 style="margin-top:12px">タイトル</h2>`+ts.map(t=>`${esc(tyr(c,t.season))} ${esc(t.title)}`).join('<br>');
   return h+'</div>'};
 
 const PAL=['球威','制球','体力','?91'];
 function dcell(a,b,dig){const dd=(b!==undefined&&b!==null&&a!==undefined)?Math.round((a-b)*Math.pow(10,dig))/Math.pow(10,dig):null;
   return `<td>${a===undefined?'':a.toFixed(dig)}${dd?`<br><small style="color:${dd>0?'#1a7f37':'#c0392b'}">${dd>0?'+':''}${dd}</small>`:''}</td>`}
 function tradeBox(c){const ss=c.seasons.filter(x=>x.p.tv);if(!ss.length)return '<p class="muted" style="margin-top:12px">トレード評価：このシーズンを読み直すと表示されます。</p>';
-  const rows=ss.map((x,j)=>{const v=x.p.tv,pv=j?ss[j-1].p.tv:null;return `<tr><td>${esc(DB.seasons[x.si].label)} ${x.p.age}才</td>${dcell(v.r,pv&&pv.r,0)}<td>×${v.m.toFixed(2)}</td>${dcell(v.v,pv&&pv.v,0)}</tr>`}).join('');
+  const rows=ss.map((x,j)=>{const v=x.p.tv,pv=j?ss[j-1].p.tv:null;return `<tr><td>${esc(pyr(c,x.si))} ${x.p.age}才</td>${dcell(v.r,pv&&pv.r,0)}<td>×${v.m.toFixed(2)}</td>${dcell(v.v,pv&&pv.v,0)}</tr>`}).join('');
   return `<h2 style="margin-top:12px">トレード評価</h2><div class="tw"><table><thead><tr><th>年度</th><th>能力評価</th><th>年齢・格</th><th>トレード価値</th></tr></thead><tbody>${rows}</tbody></table></div>
   <p class="muted">ゲームの計算式を再現した値。相手が欲しがるかどうか（同じ守備位置の人数が少ない＋5〜10%、多い−5%、相手のレギュラーより上なら＋5%）は含みません。出す側は合計が受け取る側の80%以上ないと成立せず、100%以上で「よい条件」になります。</p>`}
 function pitBox(c){const ss=c.seasons.filter(x=>x.p.pa);if(!ss.length)return '<p class="muted">能力値：このシーズンを読み直すと表示されます。</p>';
   const rows=ss.map((x,j)=>{const v=x.p.pa,pv=j?ss[j-1].p.pa:null;const bk=v.bk.filter(b=>b>0).sort((a,b)=>b-a);
-    return `<tr><td>${esc(DB.seasons[x.si].label)} ${x.p.age}才</td>${dcell(v.kmh,pv&&pv.kmh,0)}`+PAL.map((l,i)=>dcell(v.v[i],pv&&pv.v[i],1)).join('')+`<td>${bk.length}種 ${bk.map(b=>b.toFixed(1)).join('/')}</td></tr>`}).join('');
+    return `<tr><td>${esc(pyr(c,x.si))} ${x.p.age}才</td>${dcell(v.kmh,pv&&pv.kmh,0)}`+PAL.map((l,i)=>dcell(v.v[i],pv&&pv.v[i],1)).join('')+`<td>${bk.length}種 ${bk.map(b=>b.toFixed(1)).join('/')}</td></tr>`}).join('');
   return `<h2 style="margin-top:12px">能力値（投手）</h2><div class="tw"><table><thead><tr><th>年度</th><th>球速km/h</th>${PAL.map(l=>`<th>${l}</th>`).join('')}<th>変化球</th></tr></thead><tbody>${rows}</tbody></table></div>
   <p class="muted">ゲーム内部の値。下の小さい数字は前のシーズンからの伸び。変化球は持っている球種の数と、それぞれの値（大きい順）。</p>`}
 function abilBox(c){const ss=c.seasons.filter(x=>x.p.ab);const gt=c.p.gt;let h='';
@@ -417,8 +417,8 @@ function abilBox(c){const ss=c.seasons.filter(x=>x.p.ab);const gt=c.p.gt;let h='
   if(!ss.length)return h+'<p class="muted">能力値：このシーズンを読み直すと表示されます。</p>';
   const APL=['捕','一','二','三','遊','外'];
   const cols=[['体力',v=>v.hp===undefined?'':v.hp]].concat(ABL.map((l,i)=>[l,v=>v.ab[i]])).concat(APL.map((l,k)=>['適'+l,v=>v.apt?v.apt[k]:'']));
-  const rows=ss.map((x,j)=>{const v=x.p;const pv=j?ss[j-1].p:null;const yr=DB.seasons[x.si].year;const pyr=j?DB.seasons[ss[j-1].si].year:null;const gap=pv&&yr&&pyr&&yr-pyr>1?`（${yr-pyr}年分）`:'';
-    return `<tr><td>${esc(DB.seasons[x.si].label)} ${v.age}才${gap}</td>`+cols.map(([l,f])=>{const a=f(v),b=pv?f(pv):undefined;const dd=(b!==undefined&&b!==''&&a!=='')?Math.round((a-b)*10)/10:null;
+  const rows=ss.map((x,j)=>{const v=x.p;const pv=j?ss[j-1].p:null;const yr=DB.seasons[x.si].year;const pyr0=j?DB.seasons[ss[j-1].si].year:null;const gap=pv&&yr&&pyr0&&yr-pyr0>1?`（${yr-pyr0}年分）`:'';
+    return `<tr><td>${esc(pyr(c,x.si))} ${v.age}才${gap}</td>`+cols.map(([l,f])=>{const a=f(v),b=pv?f(pv):undefined;const dd=(b!==undefined&&b!==''&&a!=='')?Math.round((a-b)*10)/10:null;
       return `<td>${a===''||a===undefined?'':(Number.isInteger(a)?a:a.toFixed(1))}${dd?`<br><small style="color:${dd>0?'#1a7f37':'#c0392b'}">${dd>0?'+':''}${dd}</small>`:''}</td>`}).join('')+'</tr>'}).join('');
   h+=`<h2 style="margin-top:12px">能力値（野手）</h2><div class="tw"><table><thead><tr><th>年度</th>${cols.map(([l])=>`<th>${l}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
   <p class="muted">ゲーム内部の値（小数まで）。下の小さい数字は前のシーズンからの伸び。「?」は推定、「?83」などは意味が未判明。攻略本の初期値とは目盛りが違います（およそ半分）。</p>`;
@@ -450,21 +450,26 @@ V.title=()=>{if(!DB.seasons.length)return noData();
   <p class="muted">選んだシーズンに在籍していた選手だけ出ます。</p>
   <div class="row"><button class="btn sub" onclick="document.getElementById('tt').value='MVP';addTitle()">MVP</button><button class="btn sub" onclick="document.getElementById('tt').value='新人王';addTitle()">新人王</button><input type="text" id="tt" list="tl" placeholder="タイトル名" style="width:12em"><datalist id="tl">${T.map(t=>`<option value="${t}">`).join('')}</datalist>
   <button class="btn" onclick="addTitle()">追加</button></div></div>
-  <div class="card"><h2>記録済み（${DB.titles.length}）</h2><div class="list">${DB.titles.map((t,i)=>{const c=cs.find(x=>x.key===t.key);return `<div><span>${esc(t.season)}　${c?plink(c.p):'?'}　${esc(t.title)}</span><button class="btn warn" onclick="DB.titles.splice(${i},1);save();render()">削除</button></div>`}).join('')||'<span class="muted">まだありません</span>'}</div></div>`};
+  <div class="card"><h2>記録済み（${DB.titles.length}）</h2><div class="list">${DB.titles.map((t,i)=>{const c=cs.find(x=>x.key===t.key);return `<div><span>${esc(tyr(c,t.season))}　${c?plink(c.p):'?'}　${esc(t.title)}</span><button class="btn warn" onclick="DB.titles.splice(${i},1);save();render()">削除</button></div>`}).join('')||'<span class="muted">まだありません</span>'}</div></div>`};
 function addTitle(){const t=document.getElementById('tt').value.trim();if(!t)return;DB.titles.push({season:document.getElementById('ts').value,key:document.getElementById('tp').value,title:t});save();render()}
 const HOF=()=>DB.hof||(DB.hof={});
+function pyrN(c,si){const s=DB.seasons[si],f=DB.seasons[c.seasons[0].si];return s.year&&f.year?s.year-f.year+1:c.seasons.findIndex(x=>x.si===si)+1}
+function gyr(s){return /^\d+年目$/.test(s.label)?'ゲーム'+s.label:s.label}
+function pyr(c,si){return `${pyrN(c,si)}年目（${gyr(DB.seasons[si])}）`}
+function tyr(c,label){const si=DB.seasons.findIndex(s=>s.label===label);return c&&si>=0&&c.seasons.some(x=>x.si<=si)?pyr(c,si):label}
+const inHof=c=>HOF()[c.key]===true&&meikyu(c);
 function retiredMap(){const S=DB.seasons,last={},mv={};S.forEach((s,i)=>s.players.forEach(p=>{last[p.key]=i;mv[p.key]=!!p.moved}));const m=new Map();
   for(const k in last)if(last[k]<S.length-1&&!mv[k])m.set(k,{si:last[k],label:S[last[k]].label});return m}
 function meikyu(c){return c.bat.H>=2000||c.pit.W>=200||c.pit.S>=250}
 function feat(c){const pit=c.p.pos===0||c.pit.outs*3>c.bat.PA*2;if(pit){const q={W:0,L:0,S:0,ER:0,outs:0,...c.pit};return `${q.W}勝${q.L}敗${q.S}S 防御率${q.outs?(q.ER*27/q.outs).toFixed(2):'-'}`}const b={H:0,HR:0,PA:0,BB:0,SH:0,...c.bat};const AB=b.PA-b.BB-b.SH;return `${b.H}安打 ${b.HR}本 打率${AB?(b.H/AB).toFixed(3).replace(/^0/,''):'-'}`}
-function setHof(k,v){HOF()[k]=v;save();render()}
+function setHof(k,v){if(v){const c=careers().find(x=>x.key===k);if(!c||!meikyu(c))return}HOF()[k]=v;save();render()}
 V.hof=()=>{if(!DB.seasons.length)return noData();const rm=retiredMap(),cs=careers().filter(c=>rm.has(c.key));const H=HOF();
   const yrs=c=>c.seasons.filter(x=>!x.p.moved).length;
-  const hall=cs.filter(c=>H[c.key]===true),undec=cs.filter(c=>meikyu(c)&&H[c.key]===undefined);
-  const line=(c,btn)=>`<div><span>${POS[c.p.pos]||''} ${plink(c.p)} <span class="muted">${esc(rm.get(c.key).label)}まで・${yrs(c)}年</span><br><small>${feat(c)}${(DB.titles.filter(t=>t.key===c.key).length)?'　タイトル'+DB.titles.filter(t=>t.key===c.key).length:''}</small></span>${btn}</div>`;
+  const hall=cs.filter(inHof),undec=cs.filter(c=>meikyu(c)&&H[c.key]===undefined);
+  const line=(c,btn)=>`<div><span>${POS[c.p.pos]||''} ${plink(c.p)} <span class="muted">在籍${pyrN(c,rm.get(c.key).si)}年（${esc(gyr(DB.seasons[rm.get(c.key).si]))}まで）</span><br><small>${feat(c)}${(DB.titles.filter(t=>t.key===c.key).length)?'　タイトル'+DB.titles.filter(t=>t.key===c.key).length:''}</small></span>${btn}</div>`;
   return `<div class="card"><h2>殿堂入り（${hall.length}人）</h2><div class="list">${hall.map(c=>line(c,`<button class="btn sub" onclick="setHof('${c.key}',false)">外す</button>`)).join('')||'<span class="muted">まだいません</span>'}</div></div>
   ${undec.length?`<div class="card"><h2>殿堂入りの確認（${undec.length}人）</h2><p class="muted">名球会ライン（2000安打・200勝・250セーブ）を超えて引退した選手です。</p><div class="list">${undec.map(c=>line(c,`<span><button class="btn" onclick="setHof('${c.key}',true)">入れる</button><button class="btn sub" onclick="setHof('${c.key}',false)">入れない</button></span>`)).join('')}</div></div>`:''}
-  <div class="card"><h2>引退選手（${cs.length}人）</h2><div class="list">${cs.sort((a,b)=>b.seasons[b.seasons.length-1].si-a.seasons[a.seasons.length-1].si).map(c=>line(c,H[c.key]===true?'<span class="tag">殿堂</span>':`<button class="btn sub" onclick="setHof('${c.key}',true)">殿堂入り</button>`)).join('')||'<span class="muted">まだいません</span>'}</div>
+  <div class="card"><h2>引退選手（${cs.length}人）</h2><div class="list">${cs.sort((a,b)=>b.seasons[b.seasons.length-1].si-a.seasons[a.seasons.length-1].si).map(c=>line(c,inHof(c)?'<span class="tag">殿堂</span>':meikyu(c)?`<button class="btn sub" onclick="setHof('${c.key}',true)">殿堂入り</button>`:'')).join('')||'<span class="muted">まだいません</span>'}</div>
   <p class="muted">次のシーズンを読み込んだときに、自チームにも他球団にもいなくなっていた選手を引退扱いにしています（シーズンの間が空いている場合も含む）。選手名をタップで通算成績とタイトル。</p></div>`};
 V.data=()=>{
   const cs=careers().sort((a,b)=>nm(a.p).localeCompare(nm(b.p),'ja'));

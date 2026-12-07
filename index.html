@@ -453,7 +453,7 @@ V.title=()=>{if(!DB.seasons.length)return noData();
   <div class="card"><h2>記録済み（${DB.titles.length}）</h2><div class="list">${DB.titles.map((t,i)=>{const c=cs.find(x=>x.key===t.key);return `<div><span>${esc(tyr(c,t.season))}　${c?plink(c.p):'?'}　${esc(t.title)}</span><button class="btn warn" onclick="DB.titles.splice(${i},1);save();render()">削除</button></div>`}).join('')||'<span class="muted">まだありません</span>'}</div></div>`};
 function addTitle(){const t=document.getElementById('tt').value.trim();if(!t)return;DB.titles.push({season:document.getElementById('ts').value,key:document.getElementById('tp').value,title:t});save();render()}
 const HOF=()=>DB.hof||(DB.hof={});
-function pyrN(c,si){const s=DB.seasons[si],f=DB.seasons[c.seasons[0].si];return s.year&&f.year?s.year-f.year+1:c.seasons.findIndex(x=>x.si===si)+1}
+function pyrN(c,si){return c.seasons.filter(x=>x.si<si).length+1}
 function gyr(s){return /^\d+年目$/.test(s.label)?'ゲーム'+s.label:s.label}
 function pyr(c,si){return `${pyrN(c,si)}年目（${gyr(DB.seasons[si])}）`}
 function tyr(c,label){const si=DB.seasons.findIndex(s=>s.label===label);return c&&si>=0&&c.seasons.some(x=>x.si<=si)?pyr(c,si):label}
